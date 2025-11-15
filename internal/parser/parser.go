@@ -8,15 +8,15 @@ import (
 	"golang.org/x/net/html"
 )
 
-// ParseHTML извлекает все ссылки и ресурсы из HTML
+// ParseHTML extracts links and data
 func ParseHTML(content []byte, baseURL *url.URL) ([]string, []string, error) {
 	doc, err := html.Parse(strings.NewReader(string(content)))
 	if err != nil {
 		return nil, nil, err
 	}
 
-	var links []string     // Ссылки на другие страницы
-	var resources []string // Ресурсы (CSS, JS, изображения)
+	var links []string
+	var resources []string
 
 	var extract func(*html.Node)
 	extract = func(n *html.Node) {
@@ -60,7 +60,7 @@ func ParseHTML(content []byte, baseURL *url.URL) ([]string, []string, error) {
 	return links, resources, nil
 }
 
-// UpdateLinksToLocal заменяет абсолютные ссылки на локальные в HTML
+// UpdateLinksToLocal changes links to local
 func UpdateLinksToLocal(content []byte, baseURL *url.URL, outputDir string) []byte {
 	doc, err := html.Parse(strings.NewReader(string(content)))
 	if err != nil {
@@ -134,7 +134,6 @@ func urlToLocalPath(parsedURL *url.URL, outputDir string) string {
 		urlPath = "/index.html"
 	}
 
-	// Создаем относительный путь от корневой директории
 	localPath := filepath.Join(parsedURL.Host, urlPath)
-	return filepath.ToSlash(localPath) // Для кроссплатформенности
+	return filepath.ToSlash(localPath)
 }

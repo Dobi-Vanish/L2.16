@@ -26,7 +26,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Создаем выходную директорию
 	err := os.MkdirAll(*outputDir, 0755)
 	if err != nil {
 		log.Fatalf("Failed to create output directory: %v", err)
@@ -39,7 +38,6 @@ func main() {
 
 	fmt.Printf("Starting mirror of %s (depth: %d) to %s\n", *url, *depth, absOutputDir)
 
-	// Создаем загрузчик и запускаем процесс
 	dl := downloader.NewDownloader(*depth, absOutputDir)
 	err = dl.Start(*url)
 	if err != nil {

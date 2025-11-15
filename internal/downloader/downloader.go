@@ -15,6 +15,7 @@ import (
 	"time"
 )
 
+// Downloader struct contains settings to download
 type Downloader struct {
 	maxDepth  int
 	outputDir string
@@ -24,6 +25,7 @@ type Downloader struct {
 	mu        sync.Mutex
 }
 
+// NewDownloader returns new Downloader
 func NewDownloader(maxDepth int, outputDir string) *Downloader {
 	return &Downloader{
 		maxDepth:  maxDepth,
@@ -34,6 +36,7 @@ func NewDownloader(maxDepth int, outputDir string) *Downloader {
 	}
 }
 
+// Start starts parsing
 func (d *Downloader) Start(startURL string) error {
 	parsedURL, err := url.Parse(startURL)
 	if err != nil {
@@ -45,12 +48,10 @@ func (d *Downloader) Start(startURL string) error {
 }
 
 func (d *Downloader) downloadRecursive(currentURL string, currentDepth int) error {
-	// Проверяем глубину рекурсии
 	if currentDepth > d.maxDepth {
 		return nil
 	}
 
-	// Проверяем, не посещали ли мы уже этот URL
 	if _, visited := d.visited.Load(currentURL); visited {
 		return nil
 	}
@@ -58,21 +59,18 @@ func (d *Downloader) downloadRecursive(currentURL string, currentDepth int) erro
 
 	fmt.Printf("Downloading: %s (depth: %d)\n", currentURL, currentDepth)
 
-	// Скачиваем ресурс
 	content, contentType, err := d.downloadResource(currentURL)
 	if err != nil {
 		log.Printf("Failed to download %s: %v", currentURL, err)
 		return nil
 	}
 
-	// Сохраняем файл
 	localPath, err := d.saveToFile(currentURL, content, contentType)
 	if err != nil {
 		log.Printf("Failed to save %s: %v", currentURL, err)
 		return nil
 	}
 
-	// Если это HTML, парсим и рекурсивно скачиваем ссылки
 	if strings.Contains(contentType, "text/html") {
 		baseURL, _ := url.Parse(currentURL)
 		links, resources, err := parser.ParseHTML(content, baseURL)
@@ -81,21 +79,18 @@ func (d *Downloader) downloadRecursive(currentURL string, currentDepth int) erro
 			return nil
 		}
 
-		// Скачиваем ресурсы (CSS, JS, изображения)
 		for _, resourceURL := range resources {
 			go func(url string) {
 				d.downloadRecursive(url, currentDepth)
 			}(resourceURL)
 		}
 
-		// Скачиваем ссылки на другие страницы
 		for _, link := range links {
 			go func(url string) {
 				d.downloadRecursive(url, currentDepth+1)
 			}(link)
 		}
 
-		// Обновляем HTML с локальными путями
 		modifiedHTML := parser.UpdateLinksToLocal(content, baseURL, d.outputDir)
 		err = os.WriteFile(localPath, modifiedHTML, 0644)
 		if err != nil {
@@ -131,17 +126,14 @@ func (d *Downloader) saveToFile(resourceURL string, content []byte, contentType 
 		return "", err
 	}
 
-	// Создаем локальный путь
 	localPath := d.urlToLocalPath(parsedURL, contentType)
 
-	// Создаем директорию, если нужно
 	dir := filepath.Dir(localPath)
 	err = os.MkdirAll(dir, 0755)
 	if err != nil {
 		return "", err
 	}
 
-	// Сохраняем файл
 	err = os.WriteFile(localPath, content, 0644)
 	if err != nil {
 		return "", err
@@ -151,13 +143,11 @@ func (d *Downloader) saveToFile(resourceURL string, content []byte, contentType 
 }
 
 func (d *Downloader) urlToLocalPath(parsedURL *url.URL, contentType string) string {
-	// Получаем путь из URL
 	urlPath := parsedURL.Path
 	if urlPath == "" || strings.HasSuffix(urlPath, "/") {
 		urlPath = path.Join(urlPath, "index.html")
 	}
 
-	// Добавляем расширение, если его нет
 	ext := filepath.Ext(urlPath)
 	if ext == "" {
 		if strings.Contains(contentType, "text/css") {
@@ -165,7 +155,6 @@ func (d *Downloader) urlToLocalPath(parsedURL *url.URL, contentType string) stri
 		} else if strings.Contains(contentType, "javascript") {
 			urlPath += ".js"
 		} else if strings.Contains(contentType, "image/") {
-			// Определяем расширение по Content-Type
 			switch {
 			case strings.Contains(contentType, "jpeg") || strings.Contains(contentType, "jpg"):
 				urlPath += ".jpg"
@@ -179,10 +168,8 @@ func (d *Downloader) urlToLocalPath(parsedURL *url.URL, contentType string) stri
 		}
 	}
 
-	// Создаем полный локальный путь
 	fullPath := filepath.Join(d.outputDir, parsedURL.Host, urlPath)
 
-	// Очищаем путь от небезопасных символов
 	fullPath = filepath.Clean(fullPath)
 
 	return fullPath
